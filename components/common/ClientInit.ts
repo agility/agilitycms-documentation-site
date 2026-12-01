@@ -2,14 +2,13 @@
 
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
-import { Intercom } from "@intercom/messenger-js-sdk";
 import { setPostHogConsent, track, identifySignedInState } from "lib/analytics/posthog";
 import { ensureRegime } from "lib/analytics/consent-store";
 import { useConsent } from "lib/analytics/use-consent";
 
 /**
  * Client-side bootstraps that used to live in the Pages-Router Layout.js:
- * Intercom messenger, PostHog analytics, and scroll-to-top on route change
+ * PostHog analytics and scroll-to-top on route change
  * (the site scrolls a nested #ScrollContainer, not the window, so the browser
  * doesn't reset it).
  *
@@ -18,17 +17,11 @@ import { useConsent } from "lib/analytics/use-consent";
  * counting; in an opt-in region, nothing. Telling those apart needs the region
  * even when a choice is stored, so a reader without analytics consent waits for
  * it (one small request per session, shared with the marketing site).
- *
- * Intercom is the support messenger, not analytics, and is not gated here.
  */
 export default function ClientInit() {
 	const pathname = usePathname();
 	const { permissions, regime } = useConsent();
 	const analytics = permissions ? permissions.analytics : null;
-
-	useEffect(() => {
-		Intercom({ app_id: "fj9g3mkl" });
-	}, []);
 
 	useEffect(() => {
 		if (analytics === null) return;
