@@ -5,10 +5,11 @@ import { usePathname } from "next/navigation";
 import { setPostHogConsent, track, identifySignedInState } from "lib/analytics/posthog";
 import { ensureRegime } from "lib/analytics/consent-store";
 import { useConsent } from "lib/analytics/use-consent";
+import { loadHubSpotChat, setHubSpotTracking } from "lib/support/hubspotChat";
 
 /**
  * Client-side bootstraps that used to live in the Pages-Router Layout.js:
- * PostHog analytics and scroll-to-top on route change
+ * HubSpot support chat, PostHog analytics and scroll-to-top on route change
  * (the site scrolls a nested #ScrollContainer, not the window, so the browser
  * doesn't reset it).
  *
@@ -17,11 +18,19 @@ import { useConsent } from "lib/analytics/use-consent";
  * counting; in an opt-in region, nothing. Telling those apart needs the region
  * even when a choice is stored, so a reader without analytics consent waits for
  * it (one small request per session, shared with the marketing site).
+ *
+ * HubSpot chat loads for every reader (it is support, not analytics); its
+ * tracking stays off unless analytics is permitted (lib/support/hubspotChat.ts).
  */
 export default function ClientInit() {
 	const pathname = usePathname();
 	const { permissions, regime } = useConsent();
 	const analytics = permissions ? permissions.analytics : null;
+
+	useEffect(() => {
+		setHubSpotTracking(analytics === true);
+		loadHubSpotChat();
+	}, [analytics]);
 
 	useEffect(() => {
 		if (analytics === null) return;
