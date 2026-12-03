@@ -2,11 +2,13 @@
  * HubSpot support chat on the docs site (it replaced Intercom).
  *
  * HubSpot's embed (portal 23239214, the same one the Manager App loads) shows its
- * chat launcher on pages that a support chatflow targets. The embed also runs
- * HubSpot's analytics tracking, and this site only allows tracking with consent,
- * so tracking is switched off (`doNotTrack`) before the embed loads unless the
- * reader has allowed analytics, and switched back on if they allow it later.
- * Chat itself is support, not analytics, so it isn't gated.
+ * chat launcher on pages that a support chatflow targets. The embed also carries
+ * HubSpot's tracking AND its cookie banner. This site has its own banner (shared
+ * with the marketing site), so, as the marketing site does, HubSpot's banner is
+ * switched off (`disableHubSpotCookieBanner`, set before the embed loads) and
+ * HubSpot is told the reader's choice on every page (applyHubSpotConsent in
+ * lib/analytics/consent.ts). Until told, HubSpot sets no cookies. Chat itself is
+ * support, not analytics, so it isn't gated.
  *
  * Identity (PROD-3546): so a signed-in reader's chat reaches the Help Desk under
  * their name and email instead of "Unknown visitor", the widget waits
@@ -26,8 +28,6 @@ const CACHE_KEY = "agility.hubspotChatToken";
 const CACHE_MAX_AGE_MS = 11 * 60 * 60 * 1000;
 const TOKEN_TIMEOUT_MS = 10_000;
 
-type HsqCommand = [string, ...unknown[]];
-
 interface HsConversationsSettings {
 	loadImmediately?: boolean;
 	identificationEmail?: string;
@@ -41,22 +41,23 @@ interface ChatIdentity {
 
 declare global {
 	interface Window {
-		_hsq?: HsqCommand[];
+		disableHubSpotCookieBanner?: boolean;
+		_hsq?: unknown[][];
 		hsConversationsSettings?: HsConversationsSettings;
 		hsConversationsOnReady?: Array<() => void>;
 		HubSpotConversations?: { widget: { load: () => void } };
 	}
 }
 
-let tracking: boolean | null = null;
-
-/** Tells HubSpot whether it may track. Queued commands run when the embed loads. */
-export function setHubSpotTracking(allowed: boolean): void {
-	if (tracking === allowed) return;
-	tracking = allowed;
-	const hsq = (window._hsq = window._hsq || []);
-	hsq.push(allowed ? ["doNotTrack", { track: true }] : ["doNotTrack"]);
-}
+/**
+ * Our banner replaces HubSpot's. HubSpot reads this flag when its banner code
+ * runs, so it must be set before the embed does: module scope covers it (this
+ * module is imported at hydration), and loadHubSpotChat sets it again.
+ */
+const disableHubSpotBanner = () => {
+	window.disableHubSpotCookieBanner = true;
+};
+if (typeof window !== "undefined") disableHubSpotBanner();
 
 const readCache = (): ChatIdentity | null => {
 	try {
@@ -120,9 +121,14 @@ const getChatIdentity = async (): Promise<ChatIdentity | null> => {
 	}
 };
 
-/** Loads HubSpot's embed once. Call setHubSpotTracking first. */
+/** Loads HubSpot's embed once. Its banner stays off; consent comes from applyHubSpotConsent. */
 export function loadHubSpotChat(): void {
 	if (document.getElementById(SCRIPT_ID)) return;
+	disableHubSpotBanner();
+	// Deny by default: the embed can run before the reader's permissions are
+	// known (a first visit waits on the region fetch). applyHubSpotConsent
+	// switches tracking back on once they allow it; queued commands run in order.
+	(window._hsq = window._hsq || []).push(["doNotTrack"]);
 
 	// Hold the widget until we know who the reader is. Set before the embed loads.
 	window.hsConversationsSettings = { loadImmediately: false };

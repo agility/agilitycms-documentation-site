@@ -5,7 +5,8 @@ import { usePathname } from "next/navigation";
 import { setPostHogConsent, track, identifySignedInState } from "lib/analytics/posthog";
 import { ensureRegime } from "lib/analytics/consent-store";
 import { useConsent } from "lib/analytics/use-consent";
-import { loadHubSpotChat, setHubSpotTracking } from "lib/support/hubspotChat";
+import { applyHubSpotConsent } from "lib/analytics/consent";
+import { loadHubSpotChat } from "lib/support/hubspotChat";
 
 /**
  * Client-side bootstraps that used to live in the Pages-Router Layout.js:
@@ -19,18 +20,25 @@ import { loadHubSpotChat, setHubSpotTracking } from "lib/support/hubspotChat";
  * even when a choice is stored, so a reader without analytics consent waits for
  * it (one small request per session, shared with the marketing site).
  *
- * HubSpot chat loads for every reader (it is support, not analytics); its
- * tracking stays off unless analytics is permitted (lib/support/hubspotChat.ts).
+ * HubSpot chat loads for every reader (it is support, not analytics). HubSpot's
+ * own cookie banner is off; it is told the reader's choice from our banner on
+ * every page, and sets no cookies until then (lib/support/hubspotChat.ts).
  */
 export default function ClientInit() {
 	const pathname = usePathname();
 	const { permissions, regime } = useConsent();
 	const analytics = permissions ? permissions.analytics : null;
+	const marketing = permissions ? permissions.marketing : null;
 
 	useEffect(() => {
-		setHubSpotTracking(analytics === true);
 		loadHubSpotChat();
-	}, [analytics]);
+	}, []);
+
+	// Every page load and every change of choice: HubSpot doesn't remember it.
+	useEffect(() => {
+		if (analytics === null || marketing === null) return;
+		applyHubSpotConsent({ analytics, marketing });
+	}, [analytics, marketing]);
 
 	useEffect(() => {
 		if (analytics === null) return;
