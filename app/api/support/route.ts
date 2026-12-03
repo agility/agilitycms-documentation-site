@@ -3,6 +3,7 @@ import { NextRequest } from "next/server";
 import { DEFAULT_MANAGER_URL } from "lib/explorer/classicCall";
 import { createSupportTicket, supportConfigured } from "lib/support/hubspotTickets";
 import { PRODUCT_AREAS } from "lib/support/productAreas";
+import { isSameSite } from "lib/support/sameSite";
 import { getSupportUser } from "lib/support/supportUser";
 
 /**
@@ -42,23 +43,6 @@ export async function GET() {
 	});
 }
 
-/**
- * The auth cookie is scoped to `.agilitycms.com` and rides along on any request
- * to it, so a page elsewhere must not be able to file tickets as the visitor.
- * Require an Origin that is agilitycms.com or this deployment itself (Vercel
- * previews, localhost). Browsers always send Origin on a cross-site POST.
- */
-const sameSite = (request: NextRequest): boolean => {
-	const origin = request.headers.get("origin");
-	if (!origin) return false;
-	try {
-		const { host } = new URL(origin);
-		return host === "agilitycms.com" || host === "www.agilitycms.com" || host === request.headers.get("host");
-	} catch {
-		return false;
-	}
-};
-
 const text = (v: unknown, max: number): string | null => {
 	if (typeof v !== "string") return null;
 	const t = v.trim();
@@ -66,7 +50,7 @@ const text = (v: unknown, max: number): string | null => {
 };
 
 export async function POST(request: NextRequest) {
-	if (!sameSite(request)) return json({ ok: false, error: "forbidden" }, 403);
+	if (!isSameSite(request)) return json({ ok: false, error: "forbidden" }, 403);
 	if (!supportConfigured()) return json({ ok: false, error: "not-configured" }, 503);
 
 	const result = await getSupportUser();
