@@ -4,8 +4,8 @@
  *
  * ⚠️ KEEP IN STEP with that file. Both sites read and write the SAME cookie on
  * agilitycms.com (Path=/), so a choice made on either side holds on both, and the
- * format must stay identical. Left out here: the HubSpot consent API (this site
- * loads no HubSpot code).
+ * format must stay identical. applyHubSpotConsent is the same as there too: this
+ * site loads HubSpot's embed for support chat (lib/support/hubspotChat.ts).
  *
  * Two categories beyond the necessary ones, matching the banner's Choose panel:
  *   - analytics: GA4, PostHog (incl. replay), Clarity, Mouseflow;
@@ -112,4 +112,34 @@ export function writeConsent(choices: ConsentChoices): void {
 	const secure = window.location.protocol === "https:" ? "; Secure" : "";
 	document.cookie = `${CONSENT_COOKIE}=${encodeConsent(stored)}; Max-Age=${maxAge}; Path=/; SameSite=Lax${secure}`;
 	window.dispatchEvent(new CustomEvent<ConsentChoices>(CONSENT_EVENT, { detail: choices }));
+}
+
+type HubSpotQueue = unknown[][];
+const hubSpotQueues = () => {
+	const w = window as typeof window & { _hsp?: HubSpotQueue; _hsq?: HubSpotQueue };
+	return { hsp: (w._hsp = w._hsp || []), hsq: (w._hsq = w._hsq || []) };
+};
+
+/**
+ * Tell HubSpot's tracking code what it may do, through its cookie banner API
+ * (developers.hubspot.com/docs/reference/api/analytics-and-events/cookie-banner/cookie-banner-api).
+ * Safe before the embed loads: both queues are read when it does. Same as the
+ * marketing site's applyHubSpotConsent.
+ *
+ * Must be called on every page load. With `disableHubSpotCookieBanner` set, HubSpot
+ * hands consent to us and sets NO cookies until told, and it doesn't persist what
+ * it's told. `functionality` is always granted: it covers chat, which is support.
+ *
+ * Neither category: `doNotTrack` (HubSpot sends nothing more for this visitor) and
+ * `revokeCookieConsent`, which deletes the tracking cookies it already set.
+ */
+export function applyHubSpotConsent(p: Permissions): void {
+	const { hsp, hsq } = hubSpotQueues();
+	hsp.push(["setHubSpotConsent", { analytics: p.analytics, advertisement: p.marketing, functionality: true }]);
+	if (p.analytics || p.marketing) {
+		hsq.push(["doNotTrack", { track: true }]);
+	} else {
+		hsq.push(["doNotTrack"]);
+		hsp.push(["revokeCookieConsent"]);
+	}
 }
