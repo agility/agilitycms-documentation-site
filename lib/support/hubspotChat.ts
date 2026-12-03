@@ -42,6 +42,7 @@ interface ChatIdentity {
 declare global {
 	interface Window {
 		disableHubSpotCookieBanner?: boolean;
+		_hsq?: unknown[][];
 		hsConversationsSettings?: HsConversationsSettings;
 		hsConversationsOnReady?: Array<() => void>;
 		HubSpotConversations?: { widget: { load: () => void } };
@@ -124,6 +125,10 @@ const getChatIdentity = async (): Promise<ChatIdentity | null> => {
 export function loadHubSpotChat(): void {
 	if (document.getElementById(SCRIPT_ID)) return;
 	disableHubSpotBanner();
+	// Deny by default: the embed can run before the reader's permissions are
+	// known (a first visit waits on the region fetch). applyHubSpotConsent
+	// switches tracking back on once they allow it; queued commands run in order.
+	(window._hsq = window._hsq || []).push(["doNotTrack"]);
 
 	// Hold the widget until we know who the reader is. Set before the embed loads.
 	window.hsConversationsSettings = { loadImmediately: false };
