@@ -20,9 +20,12 @@ import { loadHubSpotChat } from "lib/support/hubspotChat";
  * even when a choice is stored, so a reader without analytics consent waits for
  * it (one small request per session, shared with the marketing site).
  *
- * HubSpot chat loads for every reader (it is support, not analytics). HubSpot's
- * own cookie banner is off; it is told the reader's choice from our banner on
- * every page, and sets no cookies until then (lib/support/hubspotChat.ts).
+ * HubSpot (chat and its tracking) loads only when analytics or marketing is
+ * permitted, as on the marketing site: before a choice that means opt-out regions
+ * only, and after a Decline nothing loads. HubSpot's own cookie banner is off; it
+ * is told the reader's choice on every page (lib/support/hubspotChat.ts). A
+ * Decline mid-visit leaves the loaded embed silenced (doNotTrack, cookies
+ * revoked); later pages don't load it.
  */
 export default function ClientInit() {
 	const pathname = usePathname();
@@ -30,9 +33,11 @@ export default function ClientInit() {
 	const analytics = permissions ? permissions.analytics : null;
 	const marketing = permissions ? permissions.marketing : null;
 
+	const hubSpotAllowed = analytics === true || marketing === true;
+
 	useEffect(() => {
-		loadHubSpotChat();
-	}, []);
+		if (hubSpotAllowed) loadHubSpotChat();
+	}, [hubSpotAllowed]);
 
 	// Every page load and every change of choice: HubSpot doesn't remember it.
 	useEffect(() => {
