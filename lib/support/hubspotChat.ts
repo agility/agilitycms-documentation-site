@@ -7,8 +7,9 @@
  * with the marketing site), so, as the marketing site does, HubSpot's banner is
  * switched off (`disableHubSpotCookieBanner`, set before the embed loads) and
  * HubSpot is told the reader's choice on every page (applyHubSpotConsent in
- * lib/analytics/consent.ts). Until told, HubSpot sets no cookies. Chat itself is
- * support, not analytics, so it isn't gated.
+ * lib/analytics/consent.ts). Until told, HubSpot sets no cookies. The embed is
+ * also the tracker, so ClientInit loads it only when analytics or marketing is
+ * permitted: a reader who declines gets no chat, as on the marketing site.
  *
  * Identity (PROD-3546): so a signed-in reader's chat reaches the Help Desk under
  * their name and email instead of "Unknown visitor", the widget waits
