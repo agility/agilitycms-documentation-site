@@ -15,6 +15,15 @@ const getArticleLabels = async ({ article, category }: { article: any; category?
     };
 }
 
+/**
+ * Rank tier for the `doc_site` index (see its `ranking` in indexAllArticles).
+ * Glossary entries are one-paragraph definitions whose short titles ("MCP
+ * Server") out-scored the real articles on title position and exact match, so
+ * a search for "MCP" led with the glossary. They get the lower tier: still
+ * found, but after any other page that matches as many query words.
+ */
+const searchPriority = (sectionLabel: string | null) => (sectionLabel?.trim().toLowerCase() === 'glossary' ? 0 : 1);
+
 const normalizeArticle = async ({ article, category, url }: { article: any; category?: any; url: string }) => {
     const { categoryLabel, sectionLabel, conceptLabel } = await getArticleLabels({ article, category });
 
@@ -49,7 +58,8 @@ const normalizeArticle = async ({ article, category, url }: { article: any; cate
         concept: conceptLabel,
         url,
         category: categoryLabel,
-        itemOrder: article.properties.itemOrder
+        itemOrder: article.properties.itemOrder,
+        searchPriority: searchPriority(sectionLabel),
     }
 
     return object;
