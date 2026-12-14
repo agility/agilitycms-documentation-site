@@ -41,14 +41,20 @@ export default function ClientInit() {
 	const marketing = permissions ? permissions.marketing : null;
 
 	const hubSpotAllowed = analytics === true || marketing === true;
-	// Re-checked when the deferred load runs: a Decline in between loads nothing.
-	const hubSpotAllowedNow = useRef(hubSpotAllowed);
-	hubSpotAllowedNow.current = hubSpotAllowed;
+	// Read when the deferred load runs: a Decline in between loads nothing.
+	const latest = useRef({ analytics, marketing });
+	latest.current = { analytics, marketing };
 
 	useEffect(() => {
 		if (!hubSpotAllowed) return;
 		afterFirstInteraction(() => {
-			if (hubSpotAllowedNow.current) loadHubSpotChat();
+			const { analytics: a, marketing: m } = latest.current;
+			if (a !== true && m !== true) return;
+			loadHubSpotChat();
+			// loadHubSpotChat queues a deny-by-default doNotTrack. At hydration the
+			// consent effect below ran after it and switched tracking back on; now
+			// the load comes later, so tell HubSpot the choice again, after it.
+			applyHubSpotConsent({ analytics: a === true, marketing: m === true });
 		});
 	}, [hubSpotAllowed]);
 
