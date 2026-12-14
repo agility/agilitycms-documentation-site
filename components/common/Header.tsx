@@ -148,11 +148,15 @@ export default function Header({
 					<img
 						className="ocean-show-light h-8 w-auto transition-[height] duration-300 ease-out group-data-[scrolled=true]/header:h-7"
 						src="/docs/assets/agility-docs-logo.svg"
+						width={170}
+						height={33}
 						alt="Agility CMS documentation"
 					/>
 					<img
 						className="ocean-show-dark h-8 w-auto transition-[height] duration-300 ease-out group-data-[scrolled=true]/header:h-7"
 						src="/docs/assets/agility-docs-logo-dark.svg"
+						width={170}
+						height={33}
 						alt="Agility CMS documentation"
 					/>
 				</Link>
