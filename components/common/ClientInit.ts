@@ -43,7 +43,9 @@ export default function ClientInit() {
 	const hubSpotAllowed = analytics === true || marketing === true;
 	// Read when the deferred load runs: a Decline in between loads nothing.
 	const latest = useRef({ analytics, marketing });
-	latest.current = { analytics, marketing };
+	useEffect(() => {
+		latest.current = { analytics, marketing };
+	}, [analytics, marketing]);
 
 	useEffect(() => {
 		if (!hubSpotAllowed) return;
