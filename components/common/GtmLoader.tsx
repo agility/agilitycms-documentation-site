@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import type { Permissions } from "lib/analytics/consent";
 import { useConsent } from "lib/analytics/use-consent";
+import { afterFirstInteraction } from "lib/analytics/first-interaction";
 
 /**
  * Loads Google Tag Manager only when the visitor's consent allows it — partner of
@@ -19,8 +20,10 @@ import { useConsent } from "lib/analytics/use-consent";
  *   can't unload what already ran, so it updates consent, revokes in each vendor,
  *   and later pages don't load GTM.
  *
- * WHEN: at hydration, as this site always has. (The marketing site defers GTM to
- * the first interaction for its Lighthouse score; that is a separate choice.)
+ * WHEN: the Consent Mode defaults are set at hydration, but gtm.js itself loads
+ * after the reader's first interaction (lib/analytics/first-interaction.ts, with
+ * a 15 s fallback), as on the marketing site. It was ~700 ms of phone blocking
+ * time during page load.
  * GA4 reaches these pages through GTM's Google Ads tag, which Google bundles with
  * G-938BW3FYEX.
  */
@@ -73,8 +76,12 @@ function tellVendors(p: Permissions): void {
 export default function GtmLoader({ gtmId }: { gtmId: string }) {
 	const { permissions } = useConsent();
 	const loaded = useRef(false);
+	// The latest permissions, for the deferred load to re-check: a Decline made
+	// between scheduling and the first interaction must stop gtm.js loading.
+	const latest = useRef(permissions);
 
 	useEffect(() => {
+		latest.current = permissions;
 		if (!permissions) return;
 
 		if (!loaded.current) {
@@ -82,13 +89,22 @@ export default function GtmLoader({ gtmId }: { gtmId: string }) {
 			gtag("consent", "default", consentState(permissions));
 			if (!permissions.marketing) gtag("set", "ads_data_redaction", true);
 			loaded.current = true;
-			const w = window as Win;
-			w.dataLayer = w.dataLayer || [];
-			w.dataLayer.push({ "gtm.start": Date.now(), event: "gtm.js" });
-			const script = document.createElement("script");
-			script.async = true;
-			script.src = `https://www.googletagmanager.com/gtm.js?id=${encodeURIComponent(gtmId)}`;
-			document.head.appendChild(script);
+			afterFirstInteraction(() => {
+				const now = latest.current;
+				if (!now || !allowed(now)) {
+					// Declined before it loaded: load nothing. The consent update below
+					// has already told Consent Mode; a later Accept schedules it again.
+					loaded.current = false;
+					return;
+				}
+				const w = window as Win;
+				w.dataLayer = w.dataLayer || [];
+				w.dataLayer.push({ "gtm.start": Date.now(), event: "gtm.js" });
+				const script = document.createElement("script");
+				script.async = true;
+				script.src = `https://www.googletagmanager.com/gtm.js?id=${encodeURIComponent(gtmId)}`;
+				document.head.appendChild(script);
+			});
 			return;
 		}
 

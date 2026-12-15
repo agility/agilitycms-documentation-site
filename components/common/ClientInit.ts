@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { setPostHogConsent, track, identifySignedInState } from "lib/analytics/posthog";
 import { ensureRegime } from "lib/analytics/consent-store";
 import { useConsent } from "lib/analytics/use-consent";
 import { applyHubSpotConsent } from "lib/analytics/consent";
 import { loadHubSpotChat } from "lib/support/hubspotChat";
+import { afterFirstInteraction } from "lib/analytics/first-interaction";
 
 /**
  * Client-side bootstraps that used to live in the Pages-Router Layout.js:
@@ -26,6 +27,12 @@ import { loadHubSpotChat } from "lib/support/hubspotChat";
  * is told the reader's choice on every page (lib/support/hubspotChat.ts). A
  * Decline mid-visit leaves the loaded embed silenced (doNotTrack, cookies
  * revoked); later pages don't load it.
+ *
+ * WHEN: the embed loads after the reader's first interaction (with a 15 s
+ * fallback), not at hydration, as on the marketing site. HubSpot was ~500 ms of
+ * phone blocking time, and its chat iframe appearing during load was a layout
+ * shift. Consent is still applied at once (applyHubSpotConsent queues on _hsp),
+ * and the embed records the page view when it loads.
  */
 export default function ClientInit() {
 	const pathname = usePathname();
@@ -34,9 +41,23 @@ export default function ClientInit() {
 	const marketing = permissions ? permissions.marketing : null;
 
 	const hubSpotAllowed = analytics === true || marketing === true;
+	// Read when the deferred load runs: a Decline in between loads nothing.
+	const latest = useRef({ analytics, marketing });
+	useEffect(() => {
+		latest.current = { analytics, marketing };
+	}, [analytics, marketing]);
 
 	useEffect(() => {
-		if (hubSpotAllowed) loadHubSpotChat();
+		if (!hubSpotAllowed) return;
+		afterFirstInteraction(() => {
+			const { analytics: a, marketing: m } = latest.current;
+			if (a !== true && m !== true) return;
+			loadHubSpotChat();
+			// loadHubSpotChat queues a deny-by-default doNotTrack. At hydration the
+			// consent effect below ran after it and switched tracking back on; now
+			// the load comes later, so tell HubSpot the choice again, after it.
+			applyHubSpotConsent({ analytics: a === true, marketing: m === true });
+		});
 	}, [hubSpotAllowed]);
 
 	// Every page load and every change of choice: HubSpot doesn't remember it.
