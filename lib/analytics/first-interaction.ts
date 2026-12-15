@@ -59,8 +59,37 @@ function engage(viaFallback: boolean) {
 	}
 }
 
-function onEngage() {
-	engage(false);
+/**
+ * A press waits for its click before the queue runs. The press may be on the
+ * cookie banner's Decline (or Accept): its pointerdown is the first interaction,
+ * but the choice is only made on click. Running the queue on the press loaded
+ * GTM and HubSpot, and sent their first beacons, just after an opt-out-region
+ * reader's Decline (found testing the preview). Waiting for the click (or
+ * pointercancel, or 1 s for a press that turns into a scroll) lets the deferred
+ * loaders re-check consent after the choice. Our capture listener runs before
+ * React's handler, so the flush still waits for a paint after it.
+ */
+const PRESS_SETTLE_MS = 1000;
+
+function onEngage(e: Event) {
+	if (engaged) return;
+	if (e.type !== "pointerdown" && e.type !== "touchstart") {
+		engage(false);
+		return;
+	}
+	engaged = true;
+	for (const ev of EVENTS) window.removeEventListener(ev, onEngage, LISTEN);
+	let done = false;
+	const go = () => {
+		if (done) return;
+		done = true;
+		window.removeEventListener("click", go, LISTEN);
+		window.removeEventListener("pointercancel", go, LISTEN);
+		afterPaint(flush);
+	};
+	window.addEventListener("click", go, LISTEN);
+	window.addEventListener("pointercancel", go, LISTEN);
+	setTimeout(go, PRESS_SETTLE_MS);
 }
 
 if (typeof window !== "undefined") {
