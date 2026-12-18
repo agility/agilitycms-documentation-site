@@ -116,7 +116,7 @@ https://vimeo.com/123456789
 
 ## Images: upload to the instance, then reference the CDN URL
 
-Markdown images render as plain `<img>` with **no URL transformation** — so the `src` must be a real, public asset URL. Upload images into the docs instance and use the returned URL:
+The `src` must be a real, public asset URL, so upload images into the docs instance and use the returned URL:
 
 1. `initialize_media_upload` with `{ instanceGuid, fileName, folderPath }`. **Always upload into a category-based folder: `images/{category}/`** (e.g. `images/developer/`, `images/editor/`, `images/nextjs/`). Use the same `{category}` the article belongs to so assets stay organized alongside their docs. Add a topic subfolder only when a category accumulates many images (e.g. `images/developer/content-architecture/`). Returns a short-lived `uploadUrl`.
 2. POST the file to that URL (multipart form, field `file`):
@@ -124,12 +124,18 @@ Markdown images render as plain `<img>` with **no URL transformation** — so th
    curl -s -X POST "<uploadUrl>" -F "file=@/path/to/image.svg;type=image/svg+xml"
    ```
    The response includes the final asset URL, e.g. `https://cdn.aglty.io/agility-cms-docs/images/developer/tab-component-pattern.svg`.
-3. Reference it in Markdown with descriptive alt text:
+3. Reference it in the Markdown with descriptive alt text. **Raster images (PNG, JPG) must be an `<img>` tag with the file's real pixel `width` and `height`:**
+   ```html
+   <img src="https://cdn.aglty.io/agility-cms-docs/images/editor/{article-slug}-{what-it-shows}.png" width="2080" height="1388" alt="What the reader is looking at">
+   ```
+   Markdown's `![alt](url)` has nowhere to put a width, so the renderer assumes 800 px and the responsive srcset stops at `w=800` (`rehypeImage` in [lib/docs/renderArticleBody.ts](../../../lib/docs/renderArticleBody.ts), [lib/docs/imageSrcset.ts](../../../lib/docs/imageSrcset.ts)). A 2× screen then gets half the pixels it needs and the screenshot looks fuzzy, however sharp the file is. With the width, the srcset goes up to `min(width, 2000)`. Use the file's **true** width: a smaller number caps the srcset in the same way. Get it from the upload you made, or read it from the PNG header.
+
+   SVGs can stay as `![alt](url)`: they're served as-is and don't use the srcset.
    ```markdown
    ![Descriptive alt text](https://cdn.aglty.io/agility-cms-docs/images/developer/tab-component-pattern.svg)
    ```
 
-SVG, PNG, JPG all work — always reference the plain URL. Raster images get the `?format=auto&w=…` responsive ladder automatically at render time (Markdown and EditorJS alike). **SVGs are served as-is and must stay that way:** the image CDN rasterizes an SVG given those params into a broken PNG (see [lib/docs/passthroughImage.ts](../../../lib/docs/passthroughImage.ts)), so never hand-add `?format=auto` / `?w=` to an SVG URL. Diagrams must also be dual-theme — see the diagrams rules in AGENTS.md. The upload token expires in ~5 minutes — re-initialize if it lapses.
+SVG, PNG, JPG all work — always reference the plain URL. Screenshots follow the capture standards in [docs/screenshots-needed.md](../../../docs/screenshots-needed.md) (2× capture, cropped to the panel), or they're soft even with the width set. Raster images get the `?format=auto&w=…` responsive ladder automatically at render time (Markdown and EditorJS alike). **SVGs are served as-is and must stay that way:** the image CDN rasterizes an SVG given those params into a broken PNG (see [lib/docs/passthroughImage.ts](../../../lib/docs/passthroughImage.ts)), so never hand-add `?format=auto` / `?w=` to an SVG URL. Diagrams must also be dual-theme — see the diagrams rules in AGENTS.md. The upload token expires in ~5 minutes — re-initialize if it lapses.
 
 ## Saving the article
 
