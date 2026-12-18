@@ -30,10 +30,12 @@ Get these right once and every screenshot matches.
 | **Instance** | Use the docs instance (`Agility CMS Docs`) by default. Set up a dedicated demo instance only when a shot needs state the docs instance doesn't have, such as extra locales or sample content. **Never** use a customer instance. |
 | **Locales** | Several shots need multiple locales configured. Minimum: `en-us` (default), `es-es`, `ja-jp`, `en-ca`. The `en-ca` one matters — it's what demonstrates same-language copy skipping translation. |
 | **Theme** | Agility UI default (light). Don't mix light and dark across a single article. |
-| **Viewport** | 1440×900, browser zoom 100%. Crop to the relevant panel plus enough surrounding chrome to orient the reader — a floating dialog with no context is hard to place. |
+| **Viewport** | 1440×900, browser zoom 100%, captured at **2× device pixel ratio** (in Playwright, `deviceScaleFactor: 2`; a 1.25× laptop screen doesn't count). Crop to the relevant panel plus enough surrounding chrome to orient the reader — a floating dialog with no context is hard to place. |
+| **Crop width** | Articles draw images **624 CSS px** wide. Aim for a crop **620–1040 CSS px wide** (1240–2080 px in the 2× file). A full-window shot gets scaled down 2–3× and its text blurs. A crop much narrower than 620 CSS px is shown at 1:1, which looks soft and oversized on a 2× screen, so widen it with the content beside it. Cut at whole rows, never through a word or a half row. |
 | **Redaction** | No real customer names, emails, API keys, or instance GUIDs. Blur or replace with demo values. Check the browser tab title and any breadcrumb. |
 | **Highlighting** | If a shot needs to point at one control, use a simple accent-coloured outline. No arrows, no drop shadows, no numbered circles baked into the image — the numbered steps live in the prose. |
-| **Format** | PNG. 2× device pixel ratio if you can; the renderer generates srcsets up to 2000px wide, so a wider original is genuinely used. |
+| **Format** | PNG at 2×. The renderer generates srcsets up to 2000 px wide, so a wider original is genuinely used, **as long as the article gives its width** (see below). |
+| **Clean frame** | No hover tooltips (park the mouse in an empty corner), no chat or feedback widgets, no preview-build toolbar, no open menus unless the shot is about the menu, no errors. |
 | **Naming** | `{article-slug}-{what-it-shows}.png`, e.g. `copying-content-to-other-locales-save-and-localize-dialog.png`. |
 
 ### Where the files go
@@ -47,7 +49,22 @@ into a category folder — for both articles below that is **`images/editor/`**:
 
 ### How to insert them
 
-Both articles store their body as **legacy EditorJS JSON** in the `Content` field,
+**In a Markdown article** (the `MarkdownContent` field), write each screenshot as an
+`<img>` tag with the file's real pixel size, not `![alt](url)`:
+
+```html
+<img src="https://cdn.aglty.io/.../shot.png" width="2080" height="1388" alt="What the reader is looking at">
+```
+
+`![alt](url)` carries no width, so the srcset is capped at 800 px and the image looks
+fuzzy on a 2× screen. See the [authoring skill](../.claude/skills/authoring-agility-docs/SKILL.md#images-upload-to-the-instance-then-reference-the-cdn-url).
+
+**Replacing a screenshot:** upload over the **same `fileName`**. It keeps its media ID
+and URL, so the article doesn't change; update `width`/`height` if the size changed.
+To check the result, open the article and confirm the image's `currentSrc` picks a
+`w=1200` or larger step on a 2× screen.
+
+**In a legacy EditorJS article:** the two articles below store their body as **legacy EditorJS JSON** in the `Content` field,
 not Markdown — so these are not Markdown image links. Add an `image` block at the
 recorded position:
 
