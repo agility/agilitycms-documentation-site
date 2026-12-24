@@ -148,6 +148,11 @@ const indexAll = async (req: NextRequest) => {
 			indexSettings: {
 				searchableAttributes: ["title", "headings", "unordered(body)", "description"],
 				attributesToSnippet: ["body:30"],
+				// Algolia's default ranking with `desc(searchPriority)` after
+				// `words`: a glossary entry (priority 0) sorts below every other
+				// page matching as many query words, whatever its title. The
+				// order among non-glossary pages is unchanged.
+				ranking: ["typo", "geo", "words", "desc(searchPriority)", "filters", "proximity", "attribute", "exact", "custom"],
 			},
 		});
 		// Atomic full rebuild: replaceAllObjects copies into a temp index and renames,
