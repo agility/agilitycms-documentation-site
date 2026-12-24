@@ -34,6 +34,16 @@ html.dark .ocean-card-tertiary { --tcink: var(--tertiary); }
 html.dark .ocean-show-light { display: none; }
 html.dark .ocean-show-dark { display: block; }
 
+/* HubSpot chat: keep its container out of the page flow and anchored to the
+   bottom-right corner, so the launcher appearing (after first interaction,
+   lib/analytics/first-interaction.ts) can't move page content. HubSpot sets
+   most of this inline; this holds it if their embed changes. */
+#hubspot-messages-iframe-container {
+	position: fixed !important;
+	inset: auto 0 0 auto;
+	contain: layout;
+}
+
 @plugin '@tailwindcss/typography';
 @plugin '@tailwindcss/forms';
 @plugin '@tailwindcss/aspect-ratio';

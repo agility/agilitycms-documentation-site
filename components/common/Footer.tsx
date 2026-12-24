@@ -122,11 +122,15 @@ const Footer = async ({ languageCode, isPreview }: FooterProps) => {
 						<img
 							className="ocean-show-light h-7 w-auto"
 							src="/docs/assets/agility-docs-logo.svg"
+							width={170}
+							height={33}
 							alt="Agility CMS documentation"
 						/>
 						<img
 							className="ocean-show-dark h-7 w-auto"
 							src="/docs/assets/agility-docs-logo-dark.svg"
+							width={170}
+							height={33}
 							alt="Agility CMS documentation"
 						/>
 						{tagline && (
